@@ -1,3 +1,9 @@
-altair
-pandas
-streamlit
+streamlit==1.32.0
+torch==2.0.1
+torchvision==0.15.2
+timm==0.9.12
+ultralytics==8.0.196
+Pillow
+numpy
+matplotlib
+opencv-python-headless
