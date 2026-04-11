@@ -13,10 +13,18 @@ from PIL import Image
 from ultralytics import YOLO
 
 st.set_page_config(
-    page_title="🔬 Analyse Caryotype",
+    page_title=" Analyse Caryotype",
     page_icon="🔬",
-    layout="wide"
+    layout="centered"
 )
+
+# ── CSS ──
+st.markdown("""
+<style>
+    .block-container { padding-top: 2rem; }
+    section[data-testid="stSidebar"] { display: none; }
+</style>
+""", unsafe_allow_html=True)
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -46,42 +54,42 @@ def load_models():
     return yolo, vit
 
 # ── Header ──
-st.title("🔬 Détection d'Anomalies Chromosomiques")
-st.markdown("Uploadez une image de karyotype puis cliquez sur **Analyser**.")
+st.markdown("""
+<div style='text-align:center; padding: 1rem 0'>
+    <h1> Détection d'Anomalies Chromosomiques</h1>
+    <p style='color:gray; font-size:1.1rem'>
+        Uploadez une image de karyotype pour analyser les chromosomes
+    </p>
+</div>
+""", unsafe_allow_html=True)
 st.markdown("---")
-
-# ── Sidebar ──
-with st.sidebar:
-    st.header("⚙️ Paramètres")
-    conf_threshold = st.slider("Seuil confiance YOLO", 0.1, 0.9, 0.4, 0.05)
-    st.markdown("---")
-    st.markdown("**Modèles :**")
-    st.markdown("- 🔍 YOLOv8 — Détection")
-    st.markdown("- 🧠 ViT-B/16 — Classification")
-    st.markdown("---")
-    st.markdown("**Anomalies détectables :**")
-    st.markdown("- Trisomie (3 copies)")
-    st.markdown("- Monosomie (1 copie)")
-    st.markdown("- Chromosome absent")
 
 # ── Upload ──
 uploaded_file = st.file_uploader(
-    "📤 Choisir une image de karyotype",
-    type=["jpg", "jpeg", "png", "bmp"]
+    "Choisir une image de karyotype",
+    type=["jpg", "jpeg", "png", "bmp"],
+    label_visibility="visible"
 )
 
 if uploaded_file is not None:
-    img_bytes    = uploaded_file.getvalue()
-    img_preview  = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-    st.image(img_preview, caption="✅ Image chargée", width=350)
+    img_bytes   = uploaded_file.getvalue()
+    img_preview = Image.open(io.BytesIO(img_bytes)).convert("RGB")
 
-    if st.button("🔬 Analyser le karyotype", type="primary", use_container_width=True):
+    col_prev, col_btn = st.columns([2, 1])
+    with col_prev:
+        st.image(img_preview, caption=" Image chargée", width=350)
+    with col_btn:
+        st.markdown("<br><br>", unsafe_allow_html=True)
+        analyser = st.button(
+            " Analyser le karyotype",
+            type="primary",
+            use_container_width=True
+        )
 
-        # ── Chargement modèles ──
-        with st.spinner("⏳ Chargement des modèles..."):
+    if analyser:
+        with st.spinner(" Chargement des modèles..."):
             yolo_model, vit_model = load_models()
 
-        # Sauvegarder temporairement
         with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
             tmp.write(img_bytes)
             tmp_path = tmp.name
@@ -89,14 +97,9 @@ if uploaded_file is not None:
         img     = Image.open(tmp_path).convert("RGB")
         img_arr = np.array(img)
 
-        col1, col2 = st.columns(2)
-        with col1:
-            st.subheader("📷 Image originale")
-            st.image(img, width=400)
-
         # ── Détection YOLO ──
-        with st.spinner("🔍 Détection YOLO en cours..."):
-            results = yolo_model(tmp_path, conf=conf_threshold, iou=0.4)[0]
+        with st.spinner(" Détection YOLO en cours..."):
+            results = yolo_model(tmp_path, conf=0.4, iou=0.4)[0]
 
         detections = []
         for box in results.boxes:
@@ -111,10 +114,10 @@ if uploaded_file is not None:
                 "bbox"    : (x1, y1, x2, y2)
             })
 
-        st.info(f"✅ YOLO a détecté **{len(detections)}** chromosomes")
+        st.info(f" YOLO a détecté **{len(detections)}** chromosomes")
 
         # ── Classification ViT en BATCH ──
-        with st.spinner(f"🧠 Classification ViT ({len(detections)} chromosomes)..."):
+        with st.spinner(f"🧠 Classification de {len(detections)} chromosomes..."):
             crops = []
             for d in detections:
                 x1,y1,x2,y2 = d['bbox']
@@ -143,20 +146,21 @@ if uploaded_file is not None:
             if cls == 'Y' and nb_Y == 1: continue
             if cls == 'X' and nb_Y == 1 and detected == 1: continue
             if detected > expected:
-                anomalies.append(
-                    f"**{cls}** : TRISOMIE "
-                    f"({detected} détectés, attendu {expected})"
-                )
+                anomalies.append(f"**{cls}** : TRISOMIE ({detected} détectés, attendu {expected})")
             elif detected == 0:
                 anomalies.append(f"**{cls}** : ABSENT (0 détecté)")
             elif detected < expected:
-                anomalies.append(
-                    f"**{cls}** : MONOSOMIE "
-                    f"({detected} détecté, attendu {expected})"
-                )
+                anomalies.append(f"**{cls}** : MONOSOMIE ({detected} détecté, attendu {expected})")
 
-        # ── Visualisation bounding boxes ──
-        fig, ax = plt.subplots(figsize=(10, 8))
+        # ── Visualisation ──
+        st.markdown("---")
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.subheader(" Image originale")
+            st.image(img, width=400)
+
+        fig, ax = plt.subplots(figsize=(8, 7))
         ax.imshow(img_arr, cmap='gray')
         for d in detections:
             x1,y1,x2,y2 = d['bbox']
@@ -173,63 +177,55 @@ if uploaded_file is not None:
                     color=color, fontweight='bold')
         ax.axis('off')
         ax.set_title(
-            f"{'🔴 ANORMAL' if anomalies else '🟢 NORMAL'} "
-            f"— {len(detections)} chromosomes détectés",
-            fontsize=12, fontweight='bold'
+            f"{' ANORMAL' if anomalies else ' NORMAL'} "
+            f"— {len(detections)} chromosomes",
+            fontsize=11, fontweight='bold'
         )
-
         with col2:
-            st.subheader("🔍 Résultat détection")
+            st.subheader(" Résultat YOLO")
             st.pyplot(fig)
         plt.close()
 
         st.markdown("---")
 
-        # ── Résultat principal ──
+        # ── Résultat ──
         if anomalies:
-            st.error("## 🔴 KARYOTYPE ANORMAL")
-            st.markdown("### ⚠️ Anomalies détectées :")
+            st.error("##  KARYOTYPE ANORMAL")
+            st.markdown("###  Anomalies :")
             for a in anomalies:
                 st.warning(a)
         else:
-            st.success("## 🟢 KARYOTYPE NORMAL — Aucune anomalie détectée")
+            st.success("##  KARYOTYPE NORMAL")
 
         # ── Métriques ──
         col3, col4, col5 = st.columns(3)
         with col3:
-            delta = len(detections) - 46
-            st.metric(
-                "Chromosomes détectés",
-                len(detections),
-                f"{delta:+d} vs normal (46)"
-            )
+            st.metric("Chromosomes détectés", len(detections),
+                      f"{len(detections)-46:+d} vs normal")
         with col4:
-            st.metric("Anomalies détectées", len(anomalies))
+            st.metric("Anomalies", len(anomalies))
         with col5:
             st.metric("Sexe estimé", sexe)
 
-        # ── Graphique distribution ──
-        st.markdown("### 📈 Distribution des chromosomes")
+        # ── Graphique ──
+        st.markdown("###  Distribution")
         if class_counts:
             fig2, ax2 = plt.subplots(figsize=(14, 4))
             cls_names = sorted(class_counts.keys())
             counts    = [class_counts[c] for c in cls_names]
             colors    = [
                 'red' if class_counts[c] != NORMAL_COUNT.get(c, 2)
-                else '#1D9E75'
-                for c in cls_names
+                else '#1D9E75' for c in cls_names
             ]
-            bars = ax2.bar(cls_names, counts,
-                           color=colors, edgecolor='white')
+            bars = ax2.bar(cls_names, counts, color=colors, edgecolor='white')
             ax2.axhline(y=2, color='gray', linestyle='--',
-                        linewidth=1, label='Normal (2 copies)')
+                        linewidth=1, label='Normal (2)')
             for bar, val in zip(bars, counts):
                 ax2.text(
                     bar.get_x() + bar.get_width()/2,
                     bar.get_height() + 0.05,
                     str(val), ha='center', fontsize=8
                 )
-            ax2.set_title("Nombre de copies par chromosome")
             ax2.set_ylabel("Nombre de copies")
             ax2.legend()
             ax2.tick_params(axis='x', rotation=45)
@@ -240,12 +236,11 @@ if uploaded_file is not None:
         os.unlink(tmp_path)
 
 else:
-    st.info("👆 Uploadez une image de karyotype pour commencer !")
     st.markdown("""
-    ### Comment ça marche :
-    1. 📤 **Upload** une image de karyotype
-    2. 🔬 **Cliquez** sur Analyser
-    3. 🔍 **YOLO** détecte chaque chromosome
-    4. 🧠 **ViT** classifie chaque chromosome
-    5. 📊 **Résultat** : Normal ✅ ou Anormal ⚠️
-    """)
+    <div style='text-align:center; padding: 2rem; 
+                background:#f8f9fa; border-radius:10px;
+                border: 1px solid #dee2e6'>
+        <h3> Uploadez une image pour commencer</h3>
+        <p style='color:gray'>Formats acceptés : JPG, PNG, BMP</p>
+    </div>
+    """, unsafe_allow_html=True)
