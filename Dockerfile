@@ -6,10 +6,14 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     curl \
     git \
+    libgl1 \
+    libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
 COPY src/ ./src/
+COPY best_yolo.pt ./
+COPY best_vit.pth ./
 
 RUN pip3 install -r requirements.txt
 
