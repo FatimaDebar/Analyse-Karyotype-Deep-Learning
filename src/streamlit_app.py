@@ -161,21 +161,29 @@ if uploaded_file is not None:
                     d['vit_id']    = vit_id
                     d['vit_class'] = VIT_TO_YOLO[vit_id]
 
-        # ── Analyse basée sur ViT ──
-        vit_counts = Counter(d['vit_class'] for d in detections)
-        nb_Y       = vit_counts.get('Y', 0)
-        sexe       = "Masculin (XY)" if nb_Y >= 1 else "Féminin (XX)"
+        # ── Analyse basée sur YOLO uniquement ──
+# YOLO est entraîné sur karyotypes complets → plus fiable que ViT ici
+class_counts = Counter(d['class'] for d in detections)
+nb_Y         = class_counts.get('Y', 0)
+sexe         = "Masculin (XY)" if nb_Y >= 1 else "Féminin (XX)"
 
-        # Debug
-        with st.expander("🔍 Voir détail YOLO vs ViT"):
-            debug_cols = st.columns(4)
-            for i, cls in enumerate(sorted(NORMAL_COUNT.keys())):
-                yolo_c = Counter(d['class'] for d in detections).get(cls, 0)
-                vit_c  = vit_counts.get(cls, 0)
-                exp    = NORMAL_COUNT.get(cls, 2)
-                status = "✅" if vit_c == exp else "⚠️"
-                with debug_cols[i % 4]:
-                    st.write(f"**{cls}**: Y={yolo_c} V={vit_c} {status}")
+anomalies = []
+for cls, expected in NORMAL_COUNT.items():
+    detected = class_counts.get(cls, 0)
+    if cls == 'Y' and nb_Y == 1: continue
+    if cls == 'X' and nb_Y == 1 and detected == 1: continue
+    if detected > expected + 1:
+        # Tolérance ±1 pour éviter faux positifs
+        anomalies.append(
+            f"**{cls}** : TRISOMIE ({detected} détectés, attendu {expected})"
+        )
+    elif detected == 0:
+        anomalies.append(f"**{cls}** : ABSENT")
+    elif detected < expected - 1:
+        # Tolérance ±1
+        anomalies.append(
+            f"**{cls}** : MONOSOMIE ({detected} détecté, attendu {expected})"
+        )
 
         # ── Anomalies ──
         anomalies = []
