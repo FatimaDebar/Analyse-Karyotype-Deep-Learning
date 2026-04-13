@@ -37,6 +37,9 @@ NORMAL_COUNT = {
     'X':2,'Y':0
 }
 
+# Ordre exact des classes ViT = ordre alphabétique du dataset
+VIT_CLASS_NAMES = sorted(NORMAL_COUNT.keys())
+
 @st.cache_resource
 def load_models():
     yolo = YOLO("best_yolo.pt")
@@ -115,16 +118,6 @@ if uploaded_file is not None:
 
         st.info(f"✅ YOLO a détecté **{len(detections)}** chromosomes")
 
-        # ── DEBUG — Comptage par classe ──
-        with st.expander("🔍 Voir détail des détections"):
-            class_counts_debug = Counter(d['class'] for d in detections)
-            debug_cols = st.columns(4)
-            for i, (cls, count) in enumerate(sorted(class_counts_debug.items())):
-                expected = NORMAL_COUNT.get(cls, 2)
-                status   = "✅" if count == expected else f"⚠️ attendu {expected}"
-                with debug_cols[i % 4]:
-                    st.write(f"**{cls}** : {count}x {status}")
-
         # ── Classification ViT en BATCH ──
         with st.spinner(f"🧠 Classification de {len(detections)} chromosomes..."):
             crops = []
@@ -142,16 +135,28 @@ if uploaded_file is not None:
                     outputs = vit_model(batch)
                     vit_ids = torch.argmax(outputs, dim=1).cpu().tolist()
                 for d, vit_id in zip(detections, vit_ids):
-                    d['vit_id'] = vit_id
+                    d['vit_id']    = vit_id
+                    d['vit_class'] = VIT_CLASS_NAMES[vit_id]
 
-        # ── Analyse anomalies ──
-        class_counts = Counter(d['class'] for d in detections)
-        nb_Y         = class_counts.get('Y', 0)
-        sexe         = "Masculin (XY)" if nb_Y >= 1 else "Féminin (XX)"
+        # ── Analyse basée sur ViT (plus fiable) ──
+        vit_counts = Counter(d['vit_class'] for d in detections)
+        nb_Y       = vit_counts.get('Y', 0)
+        sexe       = "Masculin (XY)" if nb_Y >= 1 else "Féminin (XX)"
+
+        # Debug expander
+        with st.expander("🔍 Voir détail des détections (YOLO vs ViT)"):
+            debug_cols = st.columns(4)
+            for i, cls in enumerate(sorted(NORMAL_COUNT.keys())):
+                yolo_count = Counter(d['class'] for d in detections).get(cls, 0)
+                vit_count  = vit_counts.get(cls, 0)
+                expected   = NORMAL_COUNT.get(cls, 2)
+                status     = "✅" if vit_count == expected else f"⚠️"
+                with debug_cols[i % 4]:
+                    st.write(f"**{cls}** : YOLO={yolo_count} | ViT={vit_count} {status}")
 
         anomalies = []
         for cls, expected in NORMAL_COUNT.items():
-            detected = class_counts.get(cls, 0)
+            detected = vit_counts.get(cls, 0)
             if cls == 'Y' and nb_Y == 1: continue
             if cls == 'X' and nb_Y == 1 and detected == 1: continue
             if detected > expected:
@@ -165,7 +170,7 @@ if uploaded_file is not None:
                     f"**{cls}** : MONOSOMIE ({detected} détecté, attendu {expected})"
                 )
 
-        # ── Visualisation ──
+        # ── Visualisation bounding boxes ──
         st.markdown("---")
         col1, col2 = st.columns(2)
 
@@ -177,25 +182,25 @@ if uploaded_file is not None:
         ax.imshow(img_arr, cmap='gray')
         for d in detections:
             x1,y1,x2,y2 = d['bbox']
-            cls          = d['class']
-            detected     = class_counts[cls]
-            expected     = NORMAL_COUNT.get(cls, 2)
+            vit_cls      = d.get('vit_class', d['class'])
+            detected     = vit_counts.get(vit_cls, 0)
+            expected     = NORMAL_COUNT.get(vit_cls, 2)
             color        = "red" if detected != expected else "green"
             rect = patches.Rectangle(
                 (x1,y1), x2-x1, y2-y1,
                 linewidth=1.5, edgecolor=color, facecolor='none'
             )
             ax.add_patch(rect)
-            ax.text(x1, y1-3, cls, fontsize=6,
+            ax.text(x1, y1-3, vit_cls, fontsize=6,
                     color=color, fontweight='bold')
         ax.axis('off')
         ax.set_title(
             f"{'🔴 ANORMAL' if anomalies else '🟢 NORMAL'} "
-            f"— {len(detections)} chromosomes",
+            f"— {len(detections)} chromosomes (labels ViT)",
             fontsize=11, fontweight='bold'
         )
         with col2:
-            st.subheader("🔍 Résultat YOLO")
+            st.subheader("🔍 Résultat YOLO + ViT")
             st.pyplot(fig)
         plt.close()
 
@@ -216,18 +221,18 @@ if uploaded_file is not None:
             st.metric("Chromosomes détectés", len(detections),
                       f"{len(detections)-46:+d} vs normal")
         with col4:
-            st.metric("Anomalies", len(anomalies))
+            st.metric("Anomalies (ViT)", len(anomalies))
         with col5:
             st.metric("Sexe estimé", sexe)
 
-        # ── Graphique ──
-        st.markdown("### 📈 Distribution")
-        if class_counts:
+        # ── Graphique basé sur ViT ──
+        st.markdown("### 📈 Distribution (basée sur ViT)")
+        if vit_counts:
             fig2, ax2 = plt.subplots(figsize=(14, 4))
-            cls_names = sorted(class_counts.keys())
-            counts    = [class_counts[c] for c in cls_names]
+            cls_names = sorted(vit_counts.keys())
+            counts    = [vit_counts[c] for c in cls_names]
             colors    = [
-                'red' if class_counts[c] != NORMAL_COUNT.get(c, 2)
+                'red' if vit_counts[c] != NORMAL_COUNT.get(c, 2)
                 else '#1D9E75' for c in cls_names
             ]
             bars = ax2.bar(cls_names, counts, color=colors, edgecolor='white')
