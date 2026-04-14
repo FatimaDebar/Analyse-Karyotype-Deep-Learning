@@ -1,4 +1,6 @@
-Voici la version **complète** du code, adaptée pour que l’analyse des anomalies se concentre uniquement sur les chromosomes **13, 18, 21, X et Y**. J’ai intégré ton algorithme ciblé directement dans le pipeline, et ajusté la partie anomalies et métriques pour refléter ce choix.
+Le message d’erreur vient du fait que tu as copié-collé mon explication **dans ton fichier Python**. Les caractères comme `’` (apostrophe typographique) ou le texte en français au début ne sont pas du code valide.  
+
+👉 La solution est simple : il faut mettre **uniquement le code Python**, sans mes phrases explicatives. Voici le fichier complet corrigé, prêt à être exécuté dans Streamlit :
 
 ```python
 import io
@@ -16,7 +18,7 @@ from PIL import Image
 from ultralytics import YOLO
 
 st.set_page_config(
-    page_title=" Analyse Caryotype",
+    page_title="Analyse Caryotype",
     page_icon="🔬",
     layout="centered"
 )
@@ -58,7 +60,7 @@ def load_models():
 # ── Header ──
 st.markdown("""
 <div style='text-align:center; padding: 1rem 0'>
-    <h1> Détection d'Anomalies Chromosomiques</h1>
+    <h1>Détection d'Anomalies Chromosomiques</h1>
     <p style='color:gray; font-size:1.1rem'>
         Uploadez une image de karyotype pour analyser les chromosomes
     </p>
@@ -79,17 +81,17 @@ if uploaded_file is not None:
 
     col_prev, col_btn = st.columns([2, 1])
     with col_prev:
-        st.image(img_preview, caption=" Image chargée", width=350)
+        st.image(img_preview, caption="Image chargée", width=350)
     with col_btn:
         st.markdown("<br><br>", unsafe_allow_html=True)
         analyser = st.button(
-            " Analyser le karyotype",
+            "Analyser le karyotype",
             type="primary",
             use_container_width=True
         )
 
     if analyser:
-        with st.spinner(" Chargement des modèles..."):
+        with st.spinner("Chargement des modèles..."):
             yolo_model, vit_model = load_models()
 
         with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
@@ -100,7 +102,7 @@ if uploaded_file is not None:
         img_arr = np.array(img)
 
         # ── Détection YOLO ──
-        with st.spinner(" Détection YOLO en cours..."):
+        with st.spinner("Détection YOLO en cours..."):
             results = yolo_model(tmp_path, conf=0.4, iou=0.4)[0]
 
         detections = []
@@ -116,7 +118,7 @@ if uploaded_file is not None:
                 "bbox"    : (x1, y1, x2, y2)
             })
 
-        st.info(f" YOLO a détecté **{len(detections)}** chromosomes")
+        st.info(f"YOLO a détecté **{len(detections)}** chromosomes")
 
         # ── Classification ViT en BATCH ──
         with st.spinner(f"🧠 Classification de {len(detections)} chromosomes..."):
@@ -140,12 +142,7 @@ if uploaded_file is not None:
         # ── Analyse anomalies ciblée ──
         class_counts = Counter(d['class'] for d in detections)
 
-        nb_chr13 = class_counts.get('D13', 0)
-        nb_chr18 = class_counts.get('E18', 0)
-        nb_chr21 = class_counts.get('G21', 0)
-        nb_chrX  = class_counts.get('X', 0)
-        nb_chrY  = class_counts.get('Y', 0)
-
+        nb_chrY = class_counts.get('Y', 0)
         sexe = "Masculin (XY)" if nb_chrY >= 1 else "Féminin (XX)"
 
         anomalies = []
@@ -167,7 +164,7 @@ if uploaded_file is not None:
         col1, col2 = st.columns(2)
 
         with col1:
-            st.subheader(" Image originale")
+            st.subheader("Image originale")
             st.image(img, width=400)
 
         fig, ax = plt.subplots(figsize=(8, 7))
@@ -175,7 +172,7 @@ if uploaded_file is not None:
         for d in detections:
             cls = d['class']
             if cls not in TARGET_CHROMOSOMES: 
-                continue  # n'affiche que les chromosomes ciblés
+                continue
             x1,y1,x2,y2 = d['bbox']
             detected     = class_counts[cls]
             expected     = TARGET_CHROMOSOMES.get(cls, 2)
@@ -189,12 +186,12 @@ if uploaded_file is not None:
                     color=color, fontweight='bold')
         ax.axis('off')
         ax.set_title(
-            f"{' ANORMAL' if anomalies else ' NORMAL'} "
+            f"{'ANORMAL' if anomalies else 'NORMAL'} "
             f"— {len(detections)} chromosomes",
             fontsize=11, fontweight='bold'
         )
         with col2:
-            st.subheader(" Résultat ciblé")
+            st.subheader("Résultat ciblé")
             st.pyplot(fig)
         plt.close()
 
@@ -202,12 +199,12 @@ if uploaded_file is not None:
 
         # ── Résultat ──
         if anomalies:
-            st.error("##  KARYOTYPE ANORMAL")
-            st.markdown("###  Anomalies :")
+            st.error("## KARYOTYPE ANORMAL")
+            st.markdown("### Anomalies :")
             for a in anomalies:
                 st.warning(a)
         else:
-            st.success("##  KARYOTYPE NORMAL")
+            st.success("## KARYOTYPE NORMAL")
 
         # ── Métriques ──
         col3, col4, col5 = st.columns(3)
@@ -220,7 +217,7 @@ if uploaded_file is not None:
             st.metric("Sexe estimé", sexe)
 
         # ── Graphique ──
-        st.markdown("###  Distribution ciblée")
+        st.markdown("### Distribution ciblée")
         if class_counts:
             fig2, ax2 = plt.subplots(figsize=(10, 4))
             cls_names = sorted(TARGET_CHROMOSOMES.keys())
@@ -230,4 +227,10 @@ if uploaded_file is not None:
                 else '#1D9E75' for c in cls_names
             ]
             bars = ax2.bar(cls_names, counts, color=colors, edgecolor='white')
-            for bar, val in
+            for bar, val in zip(bars, counts):
+                ax2.text(
+                    bar.get_x() + bar.get_width()/2,
+                    bar.get_height() + 0.05,
+                    str(val), ha='center', fontsize=8
+                )
+           
