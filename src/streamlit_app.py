@@ -1,33 +1,46 @@
-# ── Analyse basée sur YOLO ──
+# ── Analyse anomalies — Algorithm 1 du paper IEEE ──
 class_counts = Counter(d['class'] for d in detections)
-nb_Y = class_counts.get('Y', 0)
-sexe = "Masculin (XY)" if nb_Y >= 1 else "Féminin (XX)"
+total         = len(detections)
+nb_chr13      = class_counts.get('D13', 0)
+nb_chr18      = class_counts.get('E18', 0)
+nb_chr21      = class_counts.get('G21', 0)
+nb_chrX       = class_counts.get('X', 0)
+nb_chrY       = class_counts.get('Y', 0)
 
-# ── Comptage ViT ──
-vit_counts = Counter(d.get('vit_class') for d in detections if 'vit_class' in d)
+sexe = "Masculin (XY)" if nb_chrY >= 1 else "Féminin (XX)"
 
-# ── Détection anomalies (basée sur YOLO) ──
-anomalies = []
-for cls, expected in NORMAL_COUNT.items():
-    detected = class_counts.get(cls, 0)
+# Un seul diagnostic par karyotype
+if total == 47 and nb_chr13 >= 3:
+    diagnosis = "Trisomie 13 — Syndrome de Patau"
+    anomalie_detail = f"D13 : {nb_chr13} copies détectées (attendu 2)"
+    is_normal = False
 
-    if cls == 'Y' and nb_Y == 1:
-        continue
-    if cls == 'X' and nb_Y == 1 and detected == 1:
-        continue
+elif total == 47 and nb_chr18 >= 3:
+    diagnosis = "Trisomie 18 — Syndrome d'Edwards"
+    anomalie_detail = f"E18 : {nb_chr18} copies détectées (attendu 2)"
+    is_normal = False
 
-    if detected > expected + 1:
-        anomalies.append(
-            f"**{cls}** : TRISOMIE ({detected} détectés, attendu {expected})"
-        )
-    elif detected == 0:
-        anomalies.append(f"**{cls}** : ABSENT")
-    elif detected < expected - 1:
-        anomalies.append(
-            f"**{cls}** : MONOSOMIE ({detected} détecté, attendu {expected})"
-        )
+elif total == 47 and nb_chr21 >= 3:
+    diagnosis = "Trisomie 21 — Syndrome de Down"
+    anomalie_detail = f"G21 : {nb_chr21} copies détectées (attendu 2)"
+    is_normal = False
 
-# ── Visualisation ──
+elif total == 47 and nb_chrX >= 2 and nb_chrY >= 1:
+    diagnosis = "Trisomie XXY — Syndrome de Klinefelter"
+    anomalie_detail = f"X : {nb_chrX} copies | Y : {nb_chrY} copie"
+    is_normal = False
+
+elif total == 45 and nb_chrX == 1 and nb_chrY == 0:
+    diagnosis = "Monosomie X — Syndrome de Turner"
+    anomalie_detail = f"X : {nb_chrX} copie détectée (attendu 2)"
+    is_normal = False
+
+else:
+    diagnosis = "Normal"
+    anomalie_detail = ""
+    is_normal = True
+
+# ── Visualisation bounding boxes ──
 st.markdown("---")
 col1, col2 = st.columns(2)
 
@@ -38,90 +51,86 @@ with col1:
 fig, ax = plt.subplots(figsize=(8, 7))
 ax.imshow(img_arr)
 
+# Chromosomes cibles à surveiller selon le paper
+TARGET_CLASSES = {'D13', 'E18', 'G21', 'X', 'Y'}
+
 for d in detections:
     x1, y1, x2, y2 = d['bbox']
-    vit_cls = d.get('vit_class', d['class'])
-
-    detected = vit_counts.get(vit_cls, 0)
-    expected = NORMAL_COUNT.get(vit_cls, 2)
-
-    color = "red" if detected != expected else "green"
-
-    rect = patches.Rectangle(
-        (x1, y1), x2 - x1, y2 - y1,
-        linewidth=1.5,
-        edgecolor=color,
-        facecolor='none'
+    cls   = d['class']
+    color = "red" if (cls in TARGET_CLASSES and not is_normal) else "green"
+    rect  = patches.Rectangle(
+        (x1, y1), x2-x1, y2-y1,
+        linewidth=1.5, edgecolor=color, facecolor='none'
     )
     ax.add_patch(rect)
-    ax.text(x1, y1 - 3, vit_cls, fontsize=6,
+    ax.text(x1, y1-3, cls, fontsize=6,
             color=color, fontweight='bold')
 
 ax.axis('off')
 ax.set_title(
-    f"{'🔴 ANORMAL' if anomalies else '🟢 NORMAL'} "
-    f"— {len(detections)} chromosomes",
+    f"{'🔴 ANORMAL' if not is_normal else '🟢 NORMAL'} "
+    f"— {total} chromosomes détectés",
     fontsize=11, fontweight='bold'
 )
 
 with col2:
-    st.subheader("🔍 Résultat YOLO + ViT")
+    st.subheader("🔍 Résultat détection")
     st.pyplot(fig)
-
 plt.close()
 
-# ── Résultats ──
 st.markdown("---")
 
-if anomalies:
-    st.error("## 🔴 KARYOTYPE ANORMAL")
-    st.markdown("### ⚠️ Anomalies :")
-    for a in anomalies:
-        st.warning(a)
-else:
+# ── Résultat principal ──
+if is_normal:
     st.success("## 🟢 KARYOTYPE NORMAL")
+else:
+    st.error(f"## 🔴 KARYOTYPE ANORMAL")
+    st.markdown(f"### 🧬 Diagnostic : **{diagnosis}**")
+    st.warning(f"⚠️ {anomalie_detail}")
 
+# ── Métriques ──
 col3, col4, col5 = st.columns(3)
-
 with col3:
-    st.metric("Chromosomes détectés", len(detections),
-              f"{len(detections)-46:+d} vs normal")
-
+    st.metric("Chromosomes détectés", total,
+              f"{total-46:+d} vs normal (46)")
 with col4:
-    st.metric("Anomalies", len(anomalies))
-
+    st.metric("Diagnostic", "Normal" if is_normal else "Anormal")
 with col5:
     st.metric("Sexe estimé", sexe)
 
-# ── Distribution ViT ──
-st.markdown("### 📈 Distribution (ViT)")
+# ── Distribution des chromosomes cibles ──
+st.markdown("### 📈 Chromosomes cibles (13, 18, 21, X, Y)")
+target_data = {
+    'D13 (Patau)'  : nb_chr13,
+    'E18 (Edwards)': nb_chr18,
+    'G21 (Down)'   : nb_chr21,
+    'X'            : nb_chrX,
+    'Y'            : nb_chrY,
+}
+fig2, ax2 = plt.subplots(figsize=(8, 4))
+expected_vals = [2, 2, 2, 2, 1]
+bar_colors = []
+for i, (cls, count) in enumerate(target_data.items()):
+    exp = expected_vals[i]
+    bar_colors.append('red' if count != exp else '#1D9E75')
 
-if vit_counts:
-    fig2, ax2 = plt.subplots(figsize=(14, 4))
+bars = ax2.bar(target_data.keys(), target_data.values(),
+               color=bar_colors, edgecolor='white')
+ax2.axhline(y=2, color='gray', linestyle='--',
+            linewidth=1, label='Normal (2 copies)')
+ax2.axhline(y=1, color='orange', linestyle=':',
+            linewidth=1, label='Y normal (1 copie)')
 
-    cls_names = sorted(vit_counts.keys())
-    counts = [vit_counts[c] for c in cls_names]
+for bar, val in zip(bars, target_data.values()):
+    ax2.text(
+        bar.get_x() + bar.get_width()/2,
+        bar.get_height() + 0.05,
+        str(val), ha='center', fontsize=10, fontweight='bold'
+    )
 
-    colors = [
-        'red' if vit_counts[c] != NORMAL_COUNT.get(c, 2)
-        else '#1D9E75'
-        for c in cls_names
-    ]
-
-    bars = ax2.bar(cls_names, counts, color=colors)
-
-    ax2.axhline(y=2, linestyle='--')
-
-    for bar, val in zip(bars, counts):
-        ax2.text(
-            bar.get_x() + bar.get_width()/2,
-            bar.get_height() + 0.05,
-            str(val), ha='center', fontsize=8
-        )
-
-    ax2.set_ylabel("Nombre de copies")
-    ax2.tick_params(axis='x', rotation=45)
-
-    plt.tight_layout()
-    st.pyplot(fig2)
-    plt.close()
+ax2.set_ylabel("Nombre de copies")
+ax2.set_title("Comptage des chromosomes cibles")
+ax2.legend()
+plt.tight_layout()
+st.pyplot(fig2)
+plt.close()
