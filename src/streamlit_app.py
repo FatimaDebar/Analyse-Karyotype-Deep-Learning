@@ -356,7 +356,7 @@ if uploaded_file is not None:
             st.metric("Sexe estimé", sexe)
 
         # ── Graphique distribution complète ──
-        st.markdown("### 📈 Distribution des chromosomes")
+        st.markdown("### Distribution des chromosomes")
         if class_counts:
             fig2, ax2 = plt.subplots(figsize=(14, 4))
             cls_names = sorted(class_counts.keys())
@@ -400,7 +400,7 @@ else:
     <div style='text-align:center; padding: 2rem;
                 background:#f8f9fa; border-radius:10px;
                 border: 1px solid #dee2e6'>
-        <h3>👆 Uploadez une image pour commencer</h3>
+        <h3> Uploadez une image pour commencer</h3>
         <p style='color:gray'>Formats acceptés : JPG, PNG, BMP</p>
     </div>
     """, unsafe_allow_html=True)
