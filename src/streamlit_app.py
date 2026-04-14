@@ -203,12 +203,20 @@ if uploaded_file is not None:
         st.markdown("---")
 
         # ── Résultat ──
+        # ── Résultat ──
+        total_chromosomes = len(detections)
+
         if anomalies:
             st.error("## KARYOTYPE ANORMAL")
             st.markdown("### Anomalie détectée :")
             st.warning(anomalies[0])  # Affiche uniquement la première anomalie
+        elif total_chromosomes != 46:
+            st.error("## KARYOTYPE ANORMAL")
+            st.markdown("### Anomalie détectée :")
+            st.warning(f"Nombre total de chromosomes anormal ({total_chromosomes} détectés, attendu 46)")
         else:
             st.success("## KARYOTYPE NORMAL")
+
 
         # ── Métriques ──
         col3, col4, col5 = st.columns(3)
