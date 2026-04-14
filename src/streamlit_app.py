@@ -137,22 +137,42 @@ if uploaded_file is not None:
         # ── Analyse anomalies ciblée ──
         class_counts = Counter(d['class'] for d in detections)
 
-        nb_chrY = class_counts.get('Y', 0)
-        sexe = "Masculin (XY)" if nb_chrY >= 1 else "Féminin (XX)"
+        nb_chr13 = class_counts.get('D13', 0)
+        nb_chr18 = class_counts.get('E18', 0)
+        nb_chr21 = class_counts.get('G21', 0)
+        nb_chrX  = class_counts.get('X', 0)
+        nb_chrY  = class_counts.get('Y', 0)
 
+        # Détermination du sexe
+        if nb_chrY == 0 and nb_chrX >= 2:
+            sexe = "Féminin (XX)"
+        elif nb_chrY >= 1 and nb_chrX >= 1:
+            sexe = "Masculin (XY)"
+        else:
+            sexe = "Indéterminé (anomalie sexuelle)"
+
+        # Détection des anomalies numériques fréquentes
         anomalies = []
-        for cls, expected in TARGET_CHROMOSOMES.items():
-            detected = class_counts.get(cls, 0)
-            if cls == 'Y' and nb_chrY == 1: 
-                continue
-            if cls == 'X' and nb_chrY == 1 and detected == 1: 
-                continue
-            if detected > expected:
-                anomalies.append(f"**{cls}** : TRISOMIE ({detected} détectés, attendu {expected})")
-            elif detected == 0:
-                anomalies.append(f"**{cls}** : ABSENT (0 détecté)")
-            elif detected < expected:
-                anomalies.append(f"**{cls}** : MONOSOMIE ({detected} détecté, attendu {expected})")
+        if nb_chr13 > 2:
+            anomalies.append(f"**D13** : TRISOMIE ({nb_chr13} détectés, attendu 2)")
+        elif nb_chr13 < 2:
+            anomalies.append(f"**D13** : MONOSOMIE ({nb_chr13} détecté, attendu 2)")
+
+        if nb_chr18 > 2:
+            anomalies.append(f"**E18** : TRISOMIE ({nb_chr18} détectés, attendu 2)")
+        elif nb_chr18 < 2:
+            anomalies.append(f"**E18** : MONOSOMIE ({nb_chr18} détecté, attendu 2)")
+
+        if nb_chr21 > 2:
+            anomalies.append(f"**G21** : TRISOMIE ({nb_chr21} détectés, attendu 2)")
+        elif nb_chr21 < 2:
+            anomalies.append(f"**G21** : MONOSOMIE ({nb_chr21} détecté, attendu 2)")
+
+        if nb_chrX < 2:
+            anomalies.append(f"**X** : MONOSOMIE ({nb_chrX} détecté, attendu 2)")
+
+        if nb_chrY == 0:
+            anomalies.append("**Y** : ABSENT (0 détecté)")
 
         # ── Visualisation ──
         st.markdown("---")
@@ -208,24 +228,4 @@ if uploaded_file is not None:
                       f"{sum(class_counts[c] for c in TARGET_CHROMOSOMES)-sum(TARGET_CHROMOSOMES.values()):+d} vs normal")
         with col4:
             st.metric("Anomalies", len(anomalies))
-        with col5:
-            st.metric("Sexe estimé", sexe)
-
-        # ── Graphique ──
-        st.markdown("### Distribution ciblée")
-        if class_counts:
-            fig2, ax2 = plt.subplots(figsize=(10, 4))
-            cls_names = sorted(TARGET_CHROMOSOMES.keys())
-            counts    = [class_counts.get(c, 0) for c in cls_names]
-            colors    = [
-                'red' if class_counts.get(c, 0) != TARGET_CHROMOSOMES.get(c, 2)
-                else '#1D9E75' for c in cls_names
-            ]
-            bars = ax2.bar(cls_names, counts, color=colors, edgecolor='white')
-            for bar, val in zip(bars, counts):
-                ax2.text(
-                    bar.get_x() + bar.get_width()/2,
-                    bar.get_height() + 0.05,
-                    str(val), ha='center', fontsize=8
-                )
-           
+        with col5
