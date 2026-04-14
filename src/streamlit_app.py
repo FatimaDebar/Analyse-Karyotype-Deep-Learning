@@ -1,4 +1,4 @@
-# ── Analyse anomalies — Algorithm 1 du paper IEEE ──
+from collections import Counter
 class_counts = Counter(d['class'] for d in detections)
 total         = len(detections)
 nb_chr13      = class_counts.get('D13', 0)
