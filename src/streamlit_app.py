@@ -1,8 +1,3 @@
-Le message d’erreur vient du fait que tu as copié-collé mon explication **dans ton fichier Python**. Les caractères comme `’` (apostrophe typographique) ou le texte en français au début ne sont pas du code valide.  
-
-👉 La solution est simple : il faut mettre **uniquement le code Python**, sans mes phrases explicatives. Voici le fichier complet corrigé, prêt à être exécuté dans Streamlit :
-
-```python
 import io
 import os
 import tempfile
