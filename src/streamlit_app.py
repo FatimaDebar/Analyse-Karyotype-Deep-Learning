@@ -116,7 +116,7 @@ if uploaded_file is not None:
         st.info(f"YOLO a détecté **{len(detections)}** chromosomes")
 
         # ── Classification ViT en BATCH ──
-        with st.spinner(f"🧠 Classification de {len(detections)} chromosomes..."):
+        with st.spinner(f" Classification de {len(detections)} chromosomes..."):
             crops = []
             for d in detections:
                 x1,y1,x2,y2 = d['bbox']
